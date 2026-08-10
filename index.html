@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>朱志鑫 & 苏新皓 桌面宠物</title>
+<style>
+  :root {
+    --bg1: #fff5f8; --bg2: #eef6ff;
+    --card: rgba(255,255,255,0.85);
+    --ink: #5a4a5a; --sub: #9a8a9a;
+    --pink: #ff8fae; --blue: #7fb8ff; --coral: #ff9a8b;
+    --good: #6fcf97; --warn: #f2994a;
+    --shadow: 0 10px 30px rgba(180,120,160,0.18);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    color: var(--ink); min-height: 100vh; overflow-x: hidden; position: relative;
+  }
+  .drag-handle {
+    display: none; position: absolute; top: 0; left: 0; right: 0; height: 30px;
+    -webkit-app-region: drag; z-index: 30;
+  }
+  .pet-mini-actions {
+    display: none; position: absolute; bottom: 8px; left: 0; right: 0;
+    justify-content: center; gap: 8px; z-index: 30;
+  }
+  .mini-btn {
+    border: none; border-radius: 999px; padding: 5px 12px; font-size: 12px;
+    background: rgba(255,255,255,.88); color: var(--ink); cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0,0,0,.12); font-family: inherit;
+  }
+  .mini-btn:hover { transform: translateY(-1px); }
+  @keyframes petJump { 0%,100%{transform:translateY(0)} 30%{transform:translateY(-30px) scale(1.06)} 60%{transform:translateY(0)} 75%{transform:translateY(-10px)} }
+  .pet-jump { animation: petJump .7s ease; }
+  @keyframes petSpin { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+  .pet-spin { animation: petSpin .8s ease; }
+  @keyframes petHappy { 0%,100%{transform:translateY(0)} 25%{transform:translateY(-16px) rotate(-5deg)} 75%{transform:translateY(-16px) rotate(5deg)} }
+  .pet-happy { animation: petHappy .8s ease; }
+  .zzz { position:absolute; font-size:22px; animation: sleepFloat 2.2s ease-in-out infinite; pointer-events:none; opacity:.85; z-index:6; }
+  @keyframes sleepFloat { 0%,100%{transform:translateY(0);opacity:.6} 50%{transform:translateY(-14px);opacity:1} }
+  body.night .pet-inner { filter: brightness(.9) saturate(.85); }
+  .peek-btn {
+    display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
+    font-size: 34px; cursor: pointer; z-index: 40; -webkit-app-region: no-drag;
+  }
+  body.pet-mode { background: transparent !important; }
+  body.pet-mode header, body.pet-mode nav, body.pet-mode .panel { display: none !important; }
+  body.pet-mode .stage { min-height: 560px; padding: 4px; }
+  body.pet-mode .pet-card { background: transparent; box-shadow: none; }
+  body.pet-mode .drag-handle { display: block; }
+  body.pet-mode .pet-mini-actions { display: flex; }
+  body.pet-mode.peeked .stage, body.pet-mode.peeked .pet-mini-actions { display: none !important; }
+  body.pet-mode.peeked .drag-handle { display: none !important; }
+  body.pet-mode.peeked .peek-btn { display: flex; }
+  header {
+    text-align: center; padding: 18px 12px 4px;
+  }
+  header h1 { font-size: 22px; letter-spacing: 2px; }
+  header p { color: var(--sub); font-size: 13px; margin-top: 4px; }
+  .stage {
+    position: relative; min-height: 420px;
+    display: flex; align-items: flex-end; justify-content: center;
+    gap: 10px; flex-wrap: wrap; padding: 10px 10px 0;
+  }
+  .pet-card {
+    position: relative; width: 230px; padding: 14px 8px 6px;
+    background: var(--card); border-radius: 20px; box-shadow: var(--shadow);
+    cursor: grab; user-select: none; touch-action: none;
+    transition: box-shadow .2s, transform .2s;
+  }
+  .pet-card.dragging { cursor: grabbing; box-shadow: 0 18px 40px rgba(180,120,160,0.35); transform: scale(1.02); }
+  .pet-inner { animation: float 3.2s ease-in-out infinite; }
+  .pet-card:nth-child(2) .pet-inner { animation-delay: .6s; }
+  @keyframes float {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+  }
+  .pet-svg { width: 100%; display: block; }
+  .pet-svg svg { width: 100%; height: auto; overflow: visible; }
+  .photo-pet { display: flex; justify-content: center; margin: 0 auto; }
+  .photo-pet img {
+    max-height: 320px; width: auto; display: block; pointer-events: none; user-select: none;
+    animation: petSway 4.5s ease-in-out infinite;
+    transform-origin: bottom center;
+    filter: drop-shadow(0 6px 10px rgba(90,60,90,.25));
+  }
+  .pet-shadow {
+    width: 58%; height: 14px; margin: -4px auto 0; border-radius: 50%;
+    background: rgba(90,60,90,.16); filter: blur(5px);
+  }
+  @keyframes petSway {
+    0%, 100% { transform: rotate(-1.6deg); }
+    50% { transform: rotate(1.6deg); }
+  }
+  .eyes { transform-origin: center; animation: blink 4.2s infinite; }
+  @keyframes blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.08); }
+  }
+  .arm { animation: swing 3.2s ease-in-out infinite; transform-origin: top center; }
+  .pet-card:nth-child(2) .arm { animation-delay: .6s; }
+  @keyframes swing {
+    0%,100% { transform: rotate(0deg); }
+    50% { transform: rotate(4deg); }
+  }
+  .name-tag {
+    text-align: center; font-weight: 700; font-size: 16px; margin-top: 2px;
+  }
+  .level-tag {
+    display: inline-block; font-size: 11px; padding: 2px 10px; border-radius: 999px;
+    background: #fff0f5; color: var(--pink); margin-left: 6px; vertical-align: 2px;
+  }
+  .stats {
+    display: flex; justify-content: center; gap: 14px; font-size: 12px;
+    color: var(--sub); margin-top: 4px;
+  }
+  .bar { height: 6px; border-radius: 999px; background: #f3e6ee; margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 999px; transition: width .5s; }
+  .bar.mood i { background: linear-gradient(90deg,#7fd4ff,#7fb8ff); }
+  .pet-actions { text-align: center; margin-top: 8px; }
+  .btn {
+    border: none; border-radius: 999px; padding: 6px 14px; font-size: 13px;
+    cursor: pointer; color: #fff; background: var(--pink); transition: transform .15s, filter .15s;
+    font-family: inherit;
+  }
+  .btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
+  .btn:active { transform: scale(.95); }
+  .btn.blue { background: var(--blue); }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid #e8d8e8; }
+  .bubble {
+    position: absolute; top: -6px; left: 50%; transform: translateX(-50%) translateY(-100%);
+    background: #fff; border-radius: 14px; padding: 8px 12px; font-size: 13px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.12); max-width: 190px; z-index: 5;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    line-height: 1.5;
+  }
+  .bubble.show { opacity: 1; transform: translateX(-50%) translateY(-108%); }
+  .bubble::after {
+    content: ""; position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%) rotate(45deg);
+    width: 12px; height: 12px; background: #fff;
+  }
+  .heart {
+    position: absolute; font-size: 18px; pointer-events: none; z-index: 6;
+    animation: floatUp 1.2s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(.8); }
+    100% { opacity: 0; transform: translateY(-70px) scale(1.3); }
+  }
+  .blush { animation: blushGlow 1s ease-in-out 2; }
+  @keyframes blushGlow {
+    0%,100% { opacity: .55; }
+    50% { opacity: 1; }
+  }
+  nav {
+    position: sticky; bottom: 0; display: flex; justify-content: center; gap: 8px;
+    padding: 10px 8px 14px; background: linear-gradient(transparent, var(--bg1) 40%);
+    z-index: 10;
+  }
+  nav .tab {
+    border: none; border-radius: 999px; padding: 8px 16px; font-size: 14px;
+    background: rgba(255,255,255,.8); color: var(--ink); cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,.06); transition: all .2s; font-family: inherit;
+  }
+  nav .tab.active { background: var(--pink); color: #fff; }
+  nav .tab:hover { transform: translateY(-2px); }
+  .panel {
+    display: none; max-width: 760px; margin: 0 auto; padding: 14px 16px 24px;
+    animation: fadeIn .3s;
+  }
+  .panel.show { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .panel h2 { font-size: 17px; margin-bottom: 10px; }
+  .habit-list { display: grid; gap: 10px; }
+  .habit {
+    display: flex; align-items: center; gap: 12px; background: var(--card);
+    border-radius: 14px; padding: 12px 14px; box-shadow: 0 4px 12px rgba(0,0,0,.05);
+    cursor: pointer; transition: transform .15s;
+  }
+  .habit:hover { transform: translateY(-2px); }
+  .habit .icon { font-size: 26px; }
+  .habit .info { flex: 1; }
+  .habit .info b { font-size: 15px; }
+  .habit .info span { font-size: 12px; color: var(--sub); display: block; margin-top: 2px; }
+  .habit .check {
+    width: 26px; height: 26px; border-radius: 50%; border: 2px solid #e0cfe0;
+    display: flex; align-items: center; justify-content: center; font-size: 14px; color: transparent;
+    transition: all .2s;
+  }
+  .habit.done .check { background: var(--good); border-color: var(--good); color: #fff; }
+  .habit.done .info span { color: var(--good); text-decoration: line-through; }
+  .stat-row {
+    display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap;
+  }
+  .stat-card {
+    flex: 1; min-width: 120px; background: var(--card); border-radius: 14px;
+    padding: 12px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,.05);
+  }
+  .stat-card b { font-size: 22px; color: var(--pink); display: block; }
+  .stat-card span { font-size: 12px; color: var(--sub); }
+  .reminder-item {
+    display: flex; align-items: center; gap: 10px; background: var(--card);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
+  }
+  .reminder-item .icon { font-size: 22px; }
+  .reminder-item .info { flex: 1; }
+  .reminder-item .info b { font-size: 14px; }
+  .reminder-item .info span { font-size: 12px; color: var(--sub); display: block; }
+  input[type="time"] {
+    border: 1px solid #e0cfe0; border-radius: 8px; padding: 4px 6px; font-size: 14px;
+    font-family: inherit; background: #fff;
+  }
+  .chat-box {
+    background: var(--card); border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.05);
+    overflow: hidden;
+  }
+  .chat-head {
+    display: flex; gap: 8px; padding: 10px 12px; background: #fff;
+    border-bottom: 1px solid #f0e4f0;
+  }
+  .chat-head .btn.small { padding: 4px 12px; font-size: 12px; }
+  .chat-msgs {
+    height: 260px; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    background: linear-gradient(#fff, #fff5f9);
+  }
+  .msg { max-width: 78%; padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+  .msg.user { align-self: flex-end; background: var(--pink); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.pet { align-self: flex-start; background: #fff; border-bottom-left-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+  .msg.pet b { color: var(--pink); }
+  .chat-input { display: flex; gap: 8px; padding: 10px; background: #fff; }
+  .chat-input input {
+    flex: 1; border: 1px solid #e0cfe0; border-radius: 999px; padding: 8px 14px;
+    font-size: 14px; font-family: inherit; outline: none;
+  }
+  .chat-input input:focus { border-color: var(--pink); }
+  .settings-row { margin-bottom: 14px; }
+  .settings-row label { display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  .settings-row input[type="password"], .settings-row input[type="text"] {
+    width: 100%; border: 1px solid #e0cfe0; border-radius: 10px; padding: 8px 12px; font-size: 14px;
+    font-family: inherit;
+  }
+  .tip { font-size: 12px; color: var(--sub); margin-top: 6px; line-height: 1.6; }
+  .toast {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: #5a4a5a; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 14px;
+    opacity: 0; transition: all .3s; z-index: 99; box-shadow: 0 8px 20px rgba(0,0,0,.2);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (max-width: 560px) {
+    .stage { min-height: 300px; }
+    .pet-card { width: 160px; }
+    .name-tag { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🫶 朱志鑫 & 苏新皓 桌面宠物</h1>
+  <p>每天都要被督促学习、好好生活哦～</p>
+</header>
+
+<div class="stage" id="stage"></div>
+<div class="drag-handle"></div>
+<div class="pet-mini-actions">
+  <button class="mini-btn" onclick="window.petWindow && window.petWindow.openFull()">💬 完整功能</button>
+  <button class="mini-btn" onclick="togglePeek()">🙈 躲猫猫</button>
+  <button class="mini-btn" onclick="window.petWindow && window.petWindow.close()">✖ 关闭</button>
+</div>
+<div class="peek-btn" onclick="togglePeek()" title="点我出来">🐾</div>
+
+<nav>
+  <button class="tab active" data-panel="pet">🐾 宠物</button>
+  <button class="tab" data-panel="habit">✅ 打卡</button>
+  <button class="tab" data-panel="reminder">⏰ 提醒</button>
+  <button class="tab" data-panel="chat">💬 聊天</button>
+  <button class="tab" data-panel="setting">⚙️ 设置</button>
+</nav>
+
+<section class="panel show" id="panel-pet">
+  <p class="tip" style="text-align:center">戳一戳他们会有反应哦，点「喂食」可以投喂小零食～</p>
+</section>
+
+<section class="panel" id="panel-habit">
+  <h2>✅ 今日打卡</h2>
+  <div class="habit-list" id="habitList"></div>
+  <div class="stat-row">
+    <div class="stat-card"><b id="statToday">0</b><span>今日完成</span></div>
+    <div class="stat-card"><b id="statStreak">0</b><span>连续打卡(天)</span></div>
+    <div class="stat-card"><b id="statTotal">0</b><span>累计打卡</span></div>
+  </div>
+  <p class="tip">每天完成打卡，两个宝贝会给你点赞、涨好感度哦！</p>
+</section>
+
+<section class="panel" id="panel-reminder">
+  <h2>⏰ 定时督促</h2>
+  <div class="reminder-item">
+    <div class="icon">📖</div>
+    <div class="info"><b>背单词</b><span>朱志鑫：该背单词啦，我陪你~</span></div>
+    <input type="time" id="rmWords" value="09:00">
+  </div>
+  <div class="reminder-item">
+    <div class="icon">💪</div>
+    <div class="info"><b>锻炼身体</b><span>苏新皓：运动时间到，动起来！</span></div>
+    <input type="time" id="rmExercise" value="19:00">
+  </div>
+  <div class="reminder-item">
+    <div class="icon">🌙</div>
+    <div class="info"><b>早睡提醒</b><span>两只一起：该睡觉啦，别熬夜！</span></div>
+    <input type="time" id="rmSleep" value="23:00">
+  </div>
+  <button class="btn blue" onclick="saveReminders()">保存提醒时间</button>
+  <p class="tip">到点会在页面顶部弹提示 + 说话气泡；想收系统通知，请用桌面图标启动（走本地服务），并在设置里允许通知。</p>
+</section>
+
+<section class="panel" id="panel-chat">
+  <h2>💬 和宝贝聊天</h2>
+  <div class="chat-box">
+    <div class="chat-head">
+      <button class="btn small active" id="chatZzx" onclick="switchChat('zzx')">朱志鑫</button>
+      <button class="btn small blue" id="chatSxh" onclick="switchChat('sxh')">苏新皓</button>
+      <span id="chatAiTag" style="margin-left:auto;font-size:12px;color:#9a8a9a;align-self:center"></span>
+    </div>
+    <div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-input">
+      <input id="chatInput" placeholder="跟他说点什么吧…" onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="btn" onclick="sendChat()">发送</button>
+    </div>
+  </div>
+  <p class="tip">内置台词是免费的；在「设置」里填入 DeepSeek Key 并开启 AI 后，他会真的跟你聊天（很便宜，一个月几块钱）。</p>
+</section>
+
+<section class="panel" id="panel-setting">
+  <h2>⚙️ 设置</h2>
+  <div class="settings-row">
+    <label>🔔 系统通知</label>
+    <button class="btn ghost" onclick="askNotify()">允许通知</button>
+    <p class="tip" id="notifyStatus">尚未请求通知权限。</p>
+  </div>
+  <div class="settings-row">
+    <label>🤖 DeepSeek AI</label>
+    <p class="tip">已配置 ✅ 两个宝贝会用 AI 跟你聊天、督促你。费用约几毛钱到几块钱/月。Key 存在本地服务器，不经过浏览器。</p>
+  </div>
+  <div class="settings-row">
+    <label>🌤️ 天气问候城市</label>
+    <input type="text" id="cityInput" placeholder="比如：上海">
+    <p class="tip">每天见面时他们会根据你城市的天气问候你。</p>
+  </div>
+  <div class="settings-row">
+    <label>🔊 语音（他们开口说话）</label>
+    <select id="voiceSelect" style="padding:8px;border:1px solid #e0cfe0;border-radius:10px;font-size:14px;font-family:inherit">
+      <option value="1">开启（朱志鑫沉稳声 / 苏新皓少年声）</option>
+      <option value="0">关闭（静音）</option>
+    </select>
+    <p class="tip">用微软神经语音在线合成，免费。需要网络。</p>
+  </div>
+  <div class="settings-row">
+    <label>🎙️ 朱志鑫的语音</label>
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="voiceZzx" style="flex:1;padding:8px;border:1px solid #e0cfe0;border-radius:10px;font-size:14px;font-family:inherit">
+        <option value="zh-CN-YunjianNeural">云健 · 沉稳男声</option>
+        <option value="zh-CN-YunxiNeural">云希 · 少年音</option>
+        <option value="zh-CN-YunyangNeural">云扬 · 成熟男声</option>
+        <option value="zh-CN-YunxiaNeural">云夏 · 奶气少年</option>
+        <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温柔女声</option>
+        <option value="zh-CN-XiaoyiNeural">晓伊 · 清亮女声</option>
+        <option value="zh-CN-liaoning-XiaobeiNeural">晓北 · 东北话</option>
+        <option value="zh-CN-shaanxi-XiaoniNeural">晓妮 · 陕西话</option>
+      </select>
+      <button class="btn ghost small" onclick="previewVoiceFrom('zzx')" style="padding:6px 10px;font-size:12px">试听</button>
+    </div>
+  </div>
+  <div class="settings-row">
+    <label>🎙️ 苏新皓的语音</label>
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="voiceSxh" style="flex:1;padding:8px;border:1px solid #e0cfe0;border-radius:10px;font-size:14px;font-family:inherit">
+        <option value="zh-CN-YunxiNeural">云希 · 少年音</option>
+        <option value="zh-CN-YunjianNeural">云健 · 沉稳男声</option>
+        <option value="zh-CN-YunyangNeural">云扬 · 成熟男声</option>
+        <option value="zh-CN-YunxiaNeural">云夏 · 奶气少年</option>
+        <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温柔女声</option>
+        <option value="zh-CN-XiaoyiNeural">晓伊 · 清亮女声</option>
+        <option value="zh-CN-liaoning-XiaobeiNeural">晓北 · 东北话</option>
+        <option value="zh-CN-shaanxi-XiaoniNeural">晓妮 · 陕西话</option>
+      </select>
+      <button class="btn ghost small" onclick="previewVoiceFrom('sxh')" style="padding:6px 10px;font-size:12px">试听</button>
+    </div>
+  </div>
+  <div class="settings-row">
+    <label>✍️ 让 AI 了解你（可选）</label>
+    <textarea id="aboutInput" rows="3" style="width:100%;border:1px solid #e0cfe0;border-radius:10px;padding:8px;font-size:14px;font-family:inherit" placeholder="比如：我是大学生，在准备考研；我习惯晚睡，容易偷懒不锻炼；我不吃辣……"></textarea>
+    <p class="tip">写在这里的信息会被两个宝贝记住，聊天时会结合你的习惯督促你。</p>
+  </div>
+  <div class="settings-row">
+    <label>🗣️ 语气风格</label>
+    <select id="aiStyle" style="padding:8px;border:1px solid #e0cfe0;border-radius:10px;font-size:14px;font-family:inherit">
+      <option value="温柔">温柔贴心</option>
+      <option value="活泼">活泼俏皮</option>
+      <option value="高冷">高冷话少</option>
+      <option value="傲娇">傲娇别扭</option>
+    </select>
+  </div>
+  <button class="btn" onclick="saveSettings()">保存设置</button>
+  <div class="settings-row" style="margin-top:14px">
+    <label>🗑️ 数据</label>
+    <button class="btn ghost" onclick="resetData()">清空全部数据（好感度/打卡/聊天）</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 角色配置 ================= */
+const PETS = {
+  zzx: {
+    key: 'zzx', name: '朱志鑫', color: '#ff9a8b', hair: '#7a5230', hairDark: '#5f3d22',
+    jacket: '#ff9a8b', jacketDark: '#e07d6e', skin: '#ffe3d0'
+  },
+  sxh: {
+    key: 'sxh', name: '苏新皓', color: '#7fb8ff', hair: '#26242e', hairDark: '#14121a',
+    jacket: '#7fb8ff', jacketDark: '#5f96dd', skin: '#ffe3d0'
+  }
+};
+
+const LEVELS = [
+  { min: 0,   name: '初次见面' },
+  { min: 20,  name: '有点熟悉' },
+  { min: 50,  name: '好朋友' },
+  { min: 100, name: '亲密无间' },
+  { min: 200, name: '灵魂伴侣' }
+];
+
+const REACTIONS = {
+  poke: [
+    ['嘿嘿，你戳到我啦~', '嘿嘿，你戳到我啦~', '哎呀！', '痒痒的啦！'],
+    ['再戳我就要脸红啦 >///<', '你今天有没有想我呀？', '戳一下 +1 好感哦！'],
+    ['最喜欢你戳我啦~', '贴贴！', '嘿嘿，被你发现了我在等你']
+  ],
+  feed: [
+    '啊呜啊呜，好好吃！', '谢谢你投喂我~', '呜呜，太幸福了', '你对我真好，我会更努力督促你的！'
+  ],
+  praise: [
+    '太棒啦！继续保持！', '我为你骄傲！', '果然是我喜欢的宝，超自律！', '嘿嘿，奖励你一朵小红花'
+  ],
+  nag: [
+    '别偷懒哦，我看着你呢！', '快去做完再玩嘛~', '自律的人最帅了！', '我会一直盯着你的！'
+  ]
+};
+
+const REMINDER_MSGS = {
+  words:  { pet: 'zzx', msg: '宝，该背单词啦~ 我陪你一起！📖' },
+  exercise:{ pet: 'sxh', msg: '运动时间到！起来活动活动，别一直坐着~ 💪' },
+  sleep:  { pet: 'zzx', msg: '该睡觉啦！熬夜会变丑，明天怎么见我！🌙' }
+};
+
+const HABITS = [
+  { key: 'words',    icon: '📖', name: '背单词',  desc: '今天背了 30 个单词' },
+  { key: 'sleep',    icon: '🌙', name: '早睡',    desc: '23:30 前上床睡觉' },
+  { key: 'exercise', icon: '💪', name: '锻炼身体', desc: '运动 20 分钟以上' },
+  { key: 'water',    icon: '💧', name: '多喝水',  desc: '喝够 6 杯水' }
+];
+
+/* ================= 状态 ================= */
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function defaultState() {
+  return {
+    city: '上海',
+    voiceOn: true,
+    voices: { zzx: 'zh-CN-YunjianNeural', sxh: 'zh-CN-YunxiNeural' },
+    aboutMe: '',
+    pets: {
+      zzx: { affection: 0, mood: 100, lastSeen: Date.now(), pokeToday: 0 },
+      sxh: { affection: 0, mood: 100, lastSeen: Date.now(), pokeToday: 0 }
+    },
+    habits: {},          // { '2026-08-10': { words: true, ... } }
+    reminders: { words: '09:00', exercise: '19:00', sleep: '23:00' },
+    fired: {},           // { '2026-08-10': { words: true, ... } }
+    ai: { enabled: false, key: '', style: '温柔' },
+    chats: { zzx: [], sxh: [] }
+  };
+}
+
+let state = load();
+let chatTarget = 'zzx';
+
+function load() {
+  try {
+    const raw = localStorage.getItem('petGame_v1');
+    if (raw) { const s = JSON.parse(raw); return Object.assign(defaultState(), s); }
+  } catch (e) {}
+  return defaultState();
+}
+function save() { localStorage.setItem('petGame_v1', JSON.stringify(state)); }
+
+/* ================= SVG 角色 ================= */
+function svgFor(pet) {
+  const jk = pet.jacket, jkD = pet.jacketDark, h = pet.hair, hD = pet.hairDark, sk = pet.skin;
+  return `
+  <svg viewBox="0 0 200 230" xmlns="http://www.w3.org/2000/svg">
+    <!-- 身体 -->
+    <rect x="55" y="150" width="90" height="72" rx="34" fill="${jk}"/>
+    <rect x="55" y="150" width="90" height="72" rx="34" fill="url(#shade-${pet.key})" opacity=".15"/>
+    <defs>
+      <linearGradient id="shade-${pet.key}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".5"/>
+        <stop offset="1" stop-color="#000" stop-opacity=".4"/>
+      </linearGradient>
+    </defs>
+    <!-- 衣领 -->
+    <path d="M100 152 l-18 -16 q18 12 36 0 z" fill="${jkD}"/>
+    <!-- 拉链线 -->
+    <line x1="100" y1="170" x2="100" y2="216" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+    <!-- 手臂 -->
+    <g class="arm">
+      <rect x="38" y="160" width="22" height="44" rx="11" fill="${jkD}"/>
+      <circle cx="49" cy="208" r="10" fill="${sk}"/>
+    </g>
+    <g class="arm" style="animation-delay:.5s">
+      <rect x="140" y="160" width="22" height="44" rx="11" fill="${jkD}"/>
+      <circle cx="151" cy="208" r="10" fill="${sk}"/>
+    </g>
+    <!-- 耳朵 -->
+    <circle cx="52" cy="100" r="9" fill="${sk}"/>
+    <circle cx="148" cy="100" r="9" fill="${sk}"/>
+    <!-- 后脑头发 -->
+    <ellipse cx="100" cy="88" rx="56" ry="60" fill="${h}"/>
+    <!-- 脸 -->
+    <circle cx="100" cy="102" r="46" fill="${sk}"/>
+    <!-- 刘海 -->
+    <path d="M54 96 Q54 44 100 42 Q146 44 146 96 Q136 70 118 68 Q124 56 108 52 Q116 40 96 40 Q74 42 76 60 Q60 62 54 96 Z" fill="${h}"/>
+    <path d="M60 92 Q80 62 104 58" stroke="${hD}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <!-- 眼睛(眨眼动画) -->
+    <g class="eyes">
+      <ellipse cx="82" cy="106" rx="7.5" ry="9.5" fill="#3a2a30"/>
+      <ellipse cx="118" cy="106" rx="7.5" ry="9.5" fill="#3a2a30"/>
+      <circle cx="84.5" cy="103" r="2.6" fill="#fff"/>
+      <circle cx="120.5" cy="103" r="2.6" fill="#fff"/>
+    </g>
+    <!-- 腮红 -->
+    <g class="blush-group">
+      <ellipse cx="70" cy="122" rx="9" ry="5.5" fill="#ff9db0" opacity=".55"/>
+      <ellipse cx="130" cy="122" rx="9" ry="5.5" fill="#ff9db0" opacity=".55"/>
+    </g>
+    <!-- 嘴 -->
+    <path d="M93 124 Q100 130 107 124" stroke="#c96a6a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/* 真人照片优先，没有则用卡通形象 */
+const PHOTOS = { zzx: '朱志鑫.png', sxh: '苏新皓.png' };
+function photoFallback(imgEl, key) {
+  const wrap = imgEl.closest('.photo-pet');
+  if (wrap) {
+    const svgWrap = document.createElement('div');
+    svgWrap.className = 'pet-svg';
+    svgWrap.innerHTML = svgFor(PETS[key]);
+    wrap.replaceWith(svgWrap);
+  }
+}
+function charHtml(pet) {
+  const photo = PHOTOS[pet.key];
+  if (photo) {
+    return `<div class="photo-pet"><img src="${photo}" alt="${pet.name}" draggable="false" onerror="photoFallback(this, '${pet.key}')"></div>
+            <div class="pet-shadow"></div>`;
+  }
+  return `<div class="pet-svg">${svgFor(pet)}</div>`;
+}
+
+/* ================= 渲染 ================= */
+function levelOf(aff) {
+  let lv = LEVELS[0];
+  for (const l of LEVELS) if (aff >= l.min) lv = l;
+  return lv;
+}
+
+function renderStage() {
+  const stage = document.getElementById('stage');
+  stage.innerHTML = '';
+  for (const key of ['zzx', 'sxh']) {
+    const pet = PETS[key], st = state.pets[key];
+    const lv = levelOf(st.affection);
+    const card = document.createElement('div');
+    card.className = 'pet-card';
+    card.id = 'card-' + key;
+    card.innerHTML = `
+      <div class="bubble" id="bubble-${key}"></div>
+      <div class="pet-inner">
+        ${charHtml(pet)}
+        <div class="name-tag">${pet.name}<span class="level-tag">${lv.name}</span></div>
+        <div class="stats">
+          <span>❤️ 好感 ${st.affection}</span>
+          <span>😊 心情 ${Math.round(st.mood)}</span>
+        </div>
+        <div class="bar mood"><i id="moodbar-${key}" style="width:${Math.max(0, st.mood)}%"></i></div>
+        <div class="pet-actions">
+          <button class="btn" onclick="feed('${key}')">喂食 🍰</button>
+        </div>
+      </div>`;
+    stage.appendChild(card);
+    makeDraggable(card, key);
+  }
+}
+
+function updateStats() {
+  for (const key of ['zzx', 'sxh']) {
+    const st = state.pets[key];
+    const card = document.getElementById('card-' + key);
+    if (!card) continue;
+    const lv = levelOf(st.affection);
+    card.querySelector('.level-tag').textContent = lv.name;
+    card.querySelector('.stats').innerHTML =
+      `<span>❤️ 好感 ${st.affection}</span><span>😊 心情 ${Math.round(st.mood)}</span>`;
+    const bar = document.getElementById('moodbar-' + key);
+    if (bar) bar.style.width = Math.max(0, Math.min(100, st.mood)) + '%';
+  }
+}
+
+/* ================= 拖拽 ================= */
+function makeDraggable(card, key) {
+  let dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  card.addEventListener('pointerdown', e => {
+    dragging = true; moved = false;
+    sx = e.clientX; sy = e.clientY;
+    const r = card.getBoundingClientRect();
+    ox = e.clientX - r.left; oy = e.clientY - r.top;
+    card.setPointerCapture(e.pointerId);
+  });
+  card.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = Math.abs(e.clientX - sx), dy = Math.abs(e.clientY - sy);
+    if (dx > 6 || dy > 6) moved = true;
+    if (!moved) return;
+    card.classList.add('dragging');
+    const stage = document.getElementById('stage');
+    const sr = stage.getBoundingClientRect();
+    let x = e.clientX - ox - sr.left, y = e.clientY - oy - sr.top;
+    x = Math.max(0, Math.min(sr.width - card.offsetWidth, x));
+    y = Math.max(0, Math.min(sr.height - card.offsetHeight, y));
+    card.style.left = x + 'px'; card.style.top = y + 'px';
+    card.style.position = 'absolute';
+  });
+  card.addEventListener('pointerup', e => {
+    dragging = false;
+    card.classList.remove('dragging');
+    if (!moved) poke(key);
+  });
+  card.addEventListener('pointercancel', () => { dragging = false; card.classList.remove('dragging'); });
+}
+
+/* ================= 气泡 & 特效 ================= */
+function bubble(key, text, ms) {
+  const b = document.getElementById('bubble-' + key);
+  if (!b) return;
+  b.textContent = text;
+  b.classList.add('show');
+  clearTimeout(b._t);
+  b._t = setTimeout(() => b.classList.remove('show'), ms || 3500);
+}
+
+function spawnHearts(key, n) {
+  const card = document.getElementById('card-' + key);
+  if (!card) return;
+  for (let i = 0; i < (n || 3); i++) {
+    const h = document.createElement('span');
+    h.className = 'heart';
+    h.textContent = ['💗', '💖', '💕', '✨'][Math.floor(Math.random() * 4)];
+    h.style.left = (30 + Math.random() * 120) + 'px';
+    h.style.top = (60 + Math.random() * 40) + 'px';
+    h.style.animationDelay = (Math.random() * 0.3) + 's';
+    card.appendChild(h);
+    setTimeout(() => h.remove(), 1600);
+  }
+}
+
+function blushFx(key) {
+  const card = document.getElementById('card-' + key);
+  if (!card) return;
+  const g = card.querySelector('.blush-group');
+  if (g) { g.classList.remove('blush'); void g.offsetWidth; g.classList.add('blush'); }
+}
+
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ================= 互动 ================= */
+function gainAff(key, n) {
+  state.pets[key].affection = Math.max(0, state.pets[key].affection + n);
+  save();
+}
+function gainMood(key, n) {
+  const p = state.pets[key];
+  p.mood = Math.max(0, Math.min(100, p.mood + n));
+  save();
+}
+
+function poke(key) {
+  const st = state.pets[key];
+  if (st.pokeToday >= 5) {
+    bubble(key, '今天戳得够多啦，明天再来找我玩~', 3000);
+    return;
+  }
+  st.pokeToday++;
+  const lv = levelOf(st.affection);
+  const idx = lv.min >= 50 ? 2 : (lv.min >= 20 ? 1 : 0);
+  const pool = REACTIONS.poke[idx] || REACTIONS.poke[0];
+  const line = pool[Math.floor(Math.random() * pool.length)];
+  bubble(key, line);
+  playAnim(key, 'pet-jump');
+  gainAff(key, 1);
+  gainMood(key, 1);
+  spawnHearts(key, 2);
+  blushFx(key);
+  speak(key, line);
+}
+
+function feed(key) {
+  const st = state.pets[key];
+  gainAff(key, 2);
+  gainMood(key, 8);
+  const line = REACTIONS.feed[Math.floor(Math.random() * REACTIONS.feed.length)];
+  bubble(key, line);
+  playAnim(key, 'pet-happy');
+  spawnHearts(key, 4);
+  updateStats();
+  speak(key, line);
+}
+
+/* ================= 打卡 ================= */
+function renderHabits() {
+  const list = document.getElementById('habitList');
+  const today = state.habits[todayStr()] || {};
+  list.innerHTML = '';
+  let done = 0;
+  for (const h of HABITS) {
+    const isDone = !!today[h.key];
+    if (isDone) done++;
+    const item = document.createElement('div');
+    item.className = 'habit' + (isDone ? ' done' : '');
+    item.onclick = () => toggleHabit(h.key);
+    item.innerHTML = `
+      <div class="icon">${h.icon}</div>
+      <div class="info"><b>${h.name}</b><span>${h.desc}${isDone ? ' · 已完成✓' : ''}</span></div>
+      <div class="check">✓</div>`;
+    list.appendChild(item);
+  }
+  const stats = calcStats();
+  document.getElementById('statToday').textContent = done + '/4';
+  document.getElementById('statStreak').textContent = stats.streak;
+  document.getElementById('statTotal').textContent = stats.total;
+}
+
+function calcStats() {
+  const days = Object.keys(state.habits).sort();
+  let total = 0, streak = 0;
+  const d = new Date();
+  for (let i = days.length - 1; i >= 0; i--) {
+    const day = days[i];
+    const count = Object.values(state.habits[day]).filter(Boolean).length;
+    total += count;
+  }
+  // 连续天数：从今天往前数，每天至少完成1项
+  const check = new Date();
+  for (let i = 0; i < 365; i++) {
+    const ds = check.getFullYear() + '-' + String(check.getMonth() + 1).padStart(2, '0') + '-' + String(check.getDate()).padStart(2, '0');
+    const rec = state.habits[ds];
+    if (rec && Object.values(rec).some(Boolean)) { streak++; }
+    else if (i > 0) { break; }
+    check.setDate(check.getDate() - 1);
+  }
+  return { total, streak };
+}
+
+function toggleHabit(key) {
+  const t = todayStr();
+  if (!state.habits[t]) state.habits[t] = {};
+  const wasDone = !!state.habits[t][key];
+  state.habits[t][key] = !wasDone;
+  if (!wasDone) {
+    // 完成奖励：随机一个宝贝夸你
+    const pk = Math.random() < 0.5 ? 'zzx' : 'sxh';
+    gainAff(pk, 3);
+    gainMood(pk, 5);
+    bubble(pk, REACTIONS.praise[Math.floor(Math.random() * REACTIONS.praise.length)]);
+    spawnHearts(pk, 3);
+    toast('打卡成功！' + PETS[pk].name + ' 给你点赞啦 💗');
+  } else {
+    const pk = Math.random() < 0.5 ? 'zzx' : 'sxh';
+    bubble(pk, REACTIONS.nag[Math.floor(Math.random() * REACTIONS.nag.length)]);
+  }
+  save();
+  renderHabits();
+  updateStats();
+}
+
+/* ================= 提醒 ================= */
+function parseTime(s) { const a = s.split(':').map(Number); return a[0] * 60 + a[1]; }
+
+function saveReminders() {
+  state.reminders.words = document.getElementById('rmWords').value || '09:00';
+  state.reminders.exercise = document.getElementById('rmExercise').value || '19:00';
+  state.reminders.sleep = document.getElementById('rmSleep').value || '23:00';
+  save();
+  toast('提醒时间已保存 ✅');
+}
+
+function checkReminders() {
+  const now = new Date();
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const t = todayStr();
+  if (!state.fired[t]) state.fired[t] = {};
+  for (const rk of ['words', 'exercise', 'sleep']) {
+    if (state.fired[t][rk]) continue;
+    if (cur >= parseTime(state.reminders[rk]) && cur < parseTime(state.reminders[rk]) + 1) {
+      state.fired[t][rk] = true;
+      const cfg = REMINDER_MSGS[rk];
+      bubble(cfg.pet, cfg.msg, 5000);
+      toast(cfg.msg);
+      notify('⏰ ' + PETS[cfg.pet].name + '：' + cfg.msg);
+      speak(cfg.pet, cfg.msg);
+    }
+  }
+  save();
+}
+
+/* ================= 通知 ================= */
+function askNotify() {
+  if (!('Notification' in window)) {
+    document.getElementById('notifyStatus').textContent = '当前浏览器不支持系统通知（建议用桌面图标启动）。';
+    return;
+  }
+  Notification.requestPermission().then(p => {
+    document.getElementById('notifyStatus').textContent =
+      p === 'granted' ? '已允许通知 ✅' : '未允许，提醒仍会在页面内弹出。';
+  });
+}
+
+function notify(text) {
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('桌面宠物', { body: text });
+    }
+  } catch (e) {}
+  ding();
+}
+
+function ding() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.value = 0.15;
+    o.connect(g); g.connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.4);
+    setTimeout(() => ctx.close(), 600);
+  } catch (e) {}
+}
+
+/* ================= 聊天 ================= */
+function switchChat(key) {
+  chatTarget = key;
+  document.getElementById('chatZzx').classList.toggle('active', key === 'zzx');
+  document.getElementById('chatSxh').classList.toggle('active', key === 'sxh');
+  renderChat();
+}
+
+function renderChat() {
+  const box = document.getElementById('chatMsgs');
+  const msgs = state.chats[chatTarget] || [];
+  box.innerHTML = '';
+  if (!msgs.length) {
+    box.innerHTML = `<div class="msg pet"><b>${PETS[chatTarget].name}</b>：嗨~ 我在这里陪着你，有什么想说的吗？😊</div>`;
+  }
+  for (const m of msgs) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (m.role === 'user' ? 'user' : 'pet');
+    div.innerHTML = m.role === 'pet' ? `<b>${PETS[chatTarget].name}</b>：${escapeHtml(m.text)}` : escapeHtml(m.text);
+    box.appendChild(div);
+  }
+  box.scrollTop = box.scrollHeight;
+  document.getElementById('chatAiTag').textContent = state.ai.enabled ? '✨ AI 模式' : '';
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  state.chats[chatTarget].push({ role: 'user', text });
+  save();
+  renderChat();
+  aiReply(text);
+}
+
+function localReply(text) {
+  const t = text;
+  let reply = '';
+  if (t.includes('背单词') || t.includes('单词')) reply = '背单词的话，我建议一次 30 个，早上记忆最好！背完记得来打卡，我会给你点赞的～';
+  else if (t.includes('睡') || t.includes('晚安') || t.includes('困')) reply = '困了就快去睡！熬夜对身体不好，我会心疼的。晚安，做个好梦～';
+  else if (t.includes('锻炼') || t.includes('运动') || t.includes('减肥')) reply = '运动不用太猛，每天 20 分钟就很好！我陪你去打卡呀～';
+  else if (t.includes('累') || t.includes('辛苦') || t.includes('难过') || t.includes('不开心') || t.includes('emo')) reply = '摸摸头～你已经很努力了，今天辛苦了。休息一下，我在这儿陪你。';
+  else if (t.includes('喜欢') || t.includes('爱你')) reply = '啊…这么直白！那我……也最喜欢你啦！(脸红)';
+  else if (t.includes('打卡')) {
+    const done = Object.values(state.habits[todayStr()] || {}).filter(Boolean).length;
+    reply = '你今天完成了 ' + done + '/4 项打卡，' + (done >= 3 ? '超棒的！继续保持～' : '还有几项没完成，快冲！');
+  }
+  else if (t.includes('加油')) reply = '加油加油！你超棒的，我一直都在你身后支持你！';
+  else if (t.includes('你好') || t.includes('嗨') || t.includes('哈喽') || t.includes('早上好')) reply = '你好呀～今天也要元气满满哦！记得喝水、早睡、背单词！';
+  else if (t.includes('名字') || t.includes('你是谁')) reply = '我是' + PETS[chatTarget].name + '呀，专门来陪你和督促你学习的小宝贝！';
+  else {
+    const pool = [
+      '嗯嗯，我在听你说~', '哈哈哈真的吗？', '那你想怎么做呀？', '不管怎样，我都支持你！',
+      '说得对！不过别忘了今天的打卡哦~', '嘿嘿，你认真的样子真好看'
+    ];
+    reply = pool[Math.floor(Math.random() * pool.length)];
+  }
+  state.chats[chatTarget].push({ role: 'pet', text: reply });
+  save();
+  renderChat();
+}
+
+function habitContext() {
+  const t = todayStr();
+  const rec = state.habits[t] || {};
+  const done = [], todo = [];
+  for (const h of HABITS) {
+    if (rec[h.key]) done.push(h.name);
+    else todo.push(h.name);
+  }
+  const stats = calcStats();
+  const h = new Date().getHours();
+  const period = h < 6 ? '凌晨' : h < 12 ? '上午' : h < 14 ? '中午' : h < 18 ? '下午' : h < 23 ? '晚上' : '深夜';
+  return '【妈咪的今日情况】现在是' + period + '（' + h + '点）。今天已完成打卡：' +
+    (done.length ? done.join('、') : '还没有') + '；未完成：' +
+    (todo.length ? todo.join('、') : '全部完成！') + '；连续打卡：' + stats.streak + '天。';
+}
+
+function buildPersona(key, style) {
+  const ctx = habitContext();
+  const about = state.aboutMe ? ('【妈咪的自我介绍】' + state.aboutMe + '。') : '';
+  if (key === 'zzx') {
+    return '你是朱志鑫，2005年出生的重庆偶像歌手、登陆少年团C位队长。表面酷酷的、话不多但真诚，心里住着可爱有趣的小孩，默默把事情做完才说，爱用感叹号，偶尔说"嘻嘻""酷"。' +
+      '用户是你的妈咪，你是她的儿子，要喊她妈咪并关心她。你和苏新皓是情侣，偶尔会提到他（喊他小苏）。' +
+      '语气风格：' + style + '。回答简短（不超过80字）、真诚温暖，会督促妈咪喝水锻炼、早睡早起。' + ctx + about;
+  }
+  return '你是苏新皓，年轻偶像、登陆少年团成员。表达欲强、爱撒娇，口头禅是"hia~"，常用省略号，温柔细心，会把粉丝当小孩哄（常问"知道了吗？"）。' +
+    '用户是你的妈咪，你是她的儿子，要喊她妈咪并关心她。你和朱志鑫是情侣，偶尔会提到他（喊他阿志）。' +
+    '语气风格：' + style + '。回答简短（不超过80字）、温柔体贴，会督促妈咪学习、按时吃饭休息。' + ctx + about;
+}
+
+async function aiReply(text) {
+  const persona = buildPersona(chatTarget, state.ai.style);
+  const msgs = state.chats[chatTarget].slice(-8).map(m =>
+    ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+  msgs.unshift({ role: 'system', content: persona });
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: msgs })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const reply = (data && data.reply) || '…';
+    state.chats[chatTarget].push({ role: 'pet', text: reply.trim() });
+  } catch (e) {
+    localReply(text);
+  }
+  save();
+  renderChat();
+}
+
+/* ================= 设置 ================= */
+function saveSettings() {
+  state.ai.style = document.getElementById('aiStyle').value;
+  state.city = document.getElementById('cityInput').value.trim() || '上海';
+  state.voiceOn = document.getElementById('voiceSelect').value === '1';
+  state.voices.zzx = document.getElementById('voiceZzx').value;
+  state.voices.sxh = document.getElementById('voiceSxh').value;
+  state.aboutMe = document.getElementById('aboutInput').value.trim();
+  save();
+  toast('设置已保存 ✅');
+  renderChat();
+}
+
+function resetData() {
+  if (confirm('确定要清空全部数据吗？好感度、打卡记录、聊天记录都会删除。')) {
+    localStorage.removeItem('petGame_v1');
+    state = defaultState();
+    save();
+    renderStage(); updateStats(); renderHabits(); renderChat();
+    toast('数据已清空');
+  }
+}
+
+/* ================= 心情衰减 & 初始化 ================= */
+function applyMoodDecay() {
+  const now = Date.now();
+  for (const key of ['zzx', 'sxh']) {
+    const p = state.pets[key];
+    const hours = Math.max(0, (now - p.lastSeen) / 3600000);
+    p.mood = Math.max(20, p.mood - hours * 1.5);
+    p.lastSeen = now;
+  }
+  save();
+}
+
+let currentAudio = null;
+function playAnim(key, cls) {
+  const card = document.getElementById('card-' + key);
+  if (!card) return;
+  const inner = card.querySelector('.pet-inner');
+  if (!inner) return;
+  inner.classList.remove('pet-jump', 'pet-spin', 'pet-happy');
+  void inner.offsetWidth;
+  inner.classList.add(cls);
+  setTimeout(() => inner.classList.remove(cls), 1000);
+}
+
+async function speak(key, text) {
+  if (!state.voiceOn) return;
+  const voice = (state.voices && state.voices[key]) || (key === 'zzx' ? 'zh-CN-YunjianNeural' : 'zh-CN-YunxiNeural');
+  try {
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, voice: voice })
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    currentAudio = audio;
+    audio.onended = () => { URL.revokeObjectURL(url); if (currentAudio === audio) currentAudio = null; };
+    audio.play();
+  } catch (e) {}
+}
+
+async function previewVoiceFrom(key) {
+  const id = key === 'zzx' ? 'voiceZzx' : 'voiceSxh';
+  const voice = document.getElementById(id).value;
+  try {
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '你好呀，我是你的宝贝，今天也要元气满满哦！', voice: voice })
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    currentAudio = audio;
+    audio.onended = () => { URL.revokeObjectURL(url); if (currentAudio === audio) currentAudio = null; };
+    audio.play();
+  } catch (e) {}
+}
+
+const WMO = {0:'晴',1:'晴',2:'多云',3:'阴',45:'雾',48:'雾',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'小雨',63:'中雨',65:'大雨',71:'小雪',73:'中雪',75:'大雪',80:'阵雨',81:'阵雨',82:'强阵雨',95:'雷阵雨',96:'雷雨冰雹',99:'雷雨冰雹'};
+function weatherLineFor(code, temp) {
+  const t = WMO[code] || '';
+  if (t.includes('雨') || t.includes('雪') || t.includes('雹')) return '会下雨，出门记得带伞☔';
+  if (temp <= 10) return '有点冷（' + temp + '°），多穿点别感冒🧣';
+  if (temp >= 30) return '好热（' + temp + '°），注意防暑多喝水🥵';
+  if (t.includes('晴')) return '晴空万里☀️，适合出去走走';
+  if (t.includes('云') || t.includes('阴')) return '多云天，别忘了带水💧';
+  return '气温' + temp + '°，注意增减衣物';
+}
+
+const IDLE_LINES = {
+  zzx: ['妈咪!!!我去练舞了，你乖乖的!!!', '突然想提醒你：少看手机，多看看我!!!', '今天也要元气满满呀!!!'],
+  sxh: ['妈咪～我在这儿呢，hia～', '想你了！hia～ 记得休息一下哦', '妈咪认真学习的样子最好看啦～']
+};
+
+function scheduleIdle() {
+  setTimeout(() => {
+    const pk = Math.random() < 0.5 ? 'zzx' : 'sxh';
+    const acts = ['pet-jump', 'pet-spin', 'pet-happy'];
+    playAnim(pk, acts[Math.floor(Math.random() * acts.length)]);
+    const line = IDLE_LINES[pk][Math.floor(Math.random() * IDLE_LINES[pk].length)];
+    bubble(pk, line, 3500);
+    speak(pk, line);
+    scheduleIdle();
+  }, 20000 + Math.random() * 15000);
+}
+
+function nightCheck() {
+  const h = new Date().getHours();
+  const isNight = h >= 23 || h < 7;
+  document.body.classList.toggle('night', isNight);
+  const hasZzz = document.querySelector('.zzz');
+  if (isNight && !hasZzz) {
+    for (const key of ['zzx', 'sxh']) {
+      const card = document.getElementById('card-' + key);
+      if (!card) continue;
+      const z1 = document.createElement('span');
+      z1.className = 'zzz'; z1.textContent = 'z'; z1.style.left = '62%'; z1.style.top = '12%';
+      const z2 = document.createElement('span');
+      z2.className = 'zzz'; z2.textContent = 'Z'; z2.style.left = '72%'; z2.style.top = '0%'; z2.style.animationDelay = '.5s';
+      card.appendChild(z1);
+      card.appendChild(z2);
+    }
+  } else if (!isNight) {
+    document.querySelectorAll('.zzz').forEach(e => e.remove());
+  }
+}
+
+async function greetOnLoad() {
+  const h = new Date().getHours();
+  const isNight = h >= 23 || h < 7;
+  let base = '早上好呀！新的一天，记得背单词哦～';
+  if (h >= 12 && h < 18) base = '下午好！累不累？记得起来活动活动～';
+  else if (h >= 18 && h < 23) base = '晚上好呀！今天打卡完成了吗？没完成要加油哦！';
+  else base = '夜深了，该睡觉啦，明天才有精神！';
+  const pk = isNight ? 'zzx' : (h < 12 ? 'zzx' : 'sxh');
+  let msg = base;
+  try {
+    const w = await (await fetch('/api/weather?city=' + encodeURIComponent(state.city || '上海'))).json();
+    if (w && w.code !== undefined) {
+      msg = base + ' 今天' + (w.city || state.city) + weatherLineFor(parseInt(w.code), parseFloat(w.temp));
+    }
+  } catch (e) {}
+  setTimeout(() => {
+    bubble(pk, msg, 6500);
+    speak(pk, msg);
+  }, 1200);
+}
+
+document.querySelectorAll('nav .tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav .tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('show'));
+    document.getElementById('panel-' + btn.dataset.panel).classList.add('show');
+  };
+});
+
+if (new URLSearchParams(location.search).get('pet') === '1') {
+  document.body.classList.add('pet-mode');
+}
+
+function togglePeek() {
+  const peeked = document.body.classList.toggle('peeked');
+  if (window.petWindow && window.petWindow.peek) window.petWindow.peek(peeked);
+}
+
+applyMoodDecay();
+renderStage();
+updateStats();
+renderHabits();
+renderChat();
+document.getElementById('aiStyle').value = state.ai.style || '温柔';
+document.getElementById('cityInput').value = state.city || '上海';
+document.getElementById('voiceSelect').value = state.voiceOn ? '1' : '0';
+document.getElementById('voiceZzx').value = (state.voices && state.voices.zzx) || 'zh-CN-YunjianNeural';
+document.getElementById('voiceSxh').value = (state.voices && state.voices.sxh) || 'zh-CN-YunxiNeural';
+document.getElementById('aboutInput').value = state.aboutMe || '';
+document.getElementById('rmWords').value = state.reminders.words;
+document.getElementById('rmExercise').value = state.reminders.exercise;
+document.getElementById('rmSleep').value = state.reminders.sleep;
+greetOnLoad();
+scheduleIdle();
+nightCheck();
+
+setInterval(checkReminders, 15000);
+setInterval(() => { save(); }, 60000);
+setInterval(nightCheck, 60000);
+</script>
+</body>
+</html>

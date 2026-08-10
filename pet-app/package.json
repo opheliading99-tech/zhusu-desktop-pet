@@ -1,0 +1,12 @@
+{
+  "name": "zhusu-desktop-pet",
+  "version": "1.0.0",
+  "description": "Zhu Zhixin & Su Xinhao desktop pet",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^37.0.0"
+  }
+}

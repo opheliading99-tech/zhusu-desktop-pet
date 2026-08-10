@@ -1,0 +1,10 @@
+node_modules/
+朱志鑫.png
+苏新皓.png
+ai_config.json
+wechat/config.json
+wechat/sent_log.json
+wechat/wechat_log.txt
+tts_debug.log
+tts_helper_err.log
+test_chat.json
